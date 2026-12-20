@@ -28,7 +28,7 @@
     if (view === v) return;
     if (view && mods[view].stop) mods[view].stop();
     view = v;
-    document.body.className = 'v-' + v + (Net.demo ? ' demo' : '');
+    document.body.className = 'v-' + v + (Net.demo ? ' demo' : '') + (Net.loaded && BG.xmas() ? ' xmas' : '');
     var app = UI.$('app');
     app.innerHTML = '';
     UI.remount(app);
@@ -42,6 +42,7 @@
   var errShown = '';
   BG.rerender = function () {
     if (!view) return;
+    document.body.classList.toggle('xmas', !!Net.loaded && BG.xmas());       // ambiente navideño (los papás lo apagan)
     mods[view].render();
     drawTop();
     if (view === 'guest' && Net.loaded && Net.lastError && Net.lastError !== errShown) {

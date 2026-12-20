@@ -7,7 +7,7 @@
   var root = null, timer = null, openedAt = 0;
   var tvHb = null, tvSeenAt = 0;
   var sheet = null;                 // jugador abierto
-  var copied = '', stSaved = false, paTimer = null, pctTimer = null;
+  var copied = '', stSaved = false, vSaved = false, paTimer = null, pctTimer = null, showPins = false;
 
   function hk(pin) { return BG.hash(Net.room + ':' + pin); }
   function authed() {
@@ -140,9 +140,28 @@
     stSaved = false; draft = ta.value; drawStmtInfo(ta.value);
   });
   function drawStmtInfo(text) {
-    var n = BG.parseStmts(text).length;
-    UI.put('h-stx-n', t('h_stmts_n', { n: n }) + (n < BG.cells() ? t('h_stmts_few') : '') + (stSaved ? ' · <b class="ok">' + t('h_saved') + '</b>' : ''));
+    var n = BG.stmtCount(text);
+    UI.put('h-stx-n', t('h_stmts_n', { n: n.gen, b: n.br, k: n.bo }) + (n.gen < BG.cells() ? t('h_stmts_few') : '') + (stSaved ? ' · <b class="ok">' + t('h_saved') + '</b>' : ''));
   }
+  // ---------- revelación: Navidad y versículos ----------
+  UI.on('h-xmas', function (el) { Net.set('pub/meta/xmas', +el.getAttribute('data-v')); });
+  UI.on('h-pace', function (el) { Net.set('pub/meta/pace', +el.getAttribute('data-v')); });
+  UI.on('h-codes', function () { showPins = !showPins; H.render(); });
+  UI.onInput('h-v', function () { vSaved = false; UI.put('h-v-ok', ''); });
+  UI.on('h-v-save', function () {
+    var a = UI.$('h-v1'), b = UI.$('h-v2');
+    if (!a || !b) return;
+    var clean = function (v) { return v.replace(/\s+/g, ' ').trim().slice(0, 400); };
+    Net.update('pub/meta', { v1: clean(a.value), v2: clean(b.value) });
+    vSaved = true;
+    UI.put('h-v-ok', '<b class="ok">' + t('h_saved') + '</b>');
+  });
+  UI.on('h-v-def', function () {
+    var a = UI.$('h-v1'), b = UI.$('h-v2');
+    if (!a || !b) return;
+    a.value = BG.VERSES[0].join(' | '); b.value = BG.VERSES[1].join(' | ');
+    vSaved = false; UI.put('h-v-ok', '');
+  });
 
   // ---------- jugador ----------
   UI.on('h-p', function (el) { sheet = { id: el.getAttribute('data-id') }; drawSheet(); });
@@ -219,11 +238,12 @@
 
   function setHTML() {
     var m = BG.meta(), lobby = BG.phase() === 'lobby';
-    var n = BG.players().length, autoN = Math.max(1, Math.ceil((BG.cells() + 1) / Math.max(1, n - 1)));
+    var autoN = BG.autoLimit();
     return '<div class="lbl">' + t('h_size') + '</div>' + seg('h-size', [[3, '3 × 3'], [4, '4 × 4']], BG.size(), !lobby) +
       (lobby ? '' : '<p class="hint">' + t('h_size_lock') + '</p>') +
       '<div class="lbl">' + t('h_limit') + '</div>' +
-      seg('h-limit', [[0, t('h_auto', { n: autoN })], [1, '1'], [2, '2'], [3, '3'], [99, t('h_nolimit')]], +m.limit || 0, false);
+      seg('h-limit', [[0, t('h_auto', { n: autoN })], [1, '1'], [2, '2'], [3, '3'], [99, t('h_nolimit')]], +m.limit || 0, false) +
+      '<p class="hint">' + t(+m.limit > 0 && +m.limit < autoN ? 'h_limit_warn' : 'h_limit_hint', { n: autoN }) + '</p>';
   }
 
   function linksHTML() {
@@ -237,11 +257,12 @@
   function pplHTML() {
     var rows = BG.ranking(), c = BG.cells(), ph = BG.phase();
     if (!rows.length) return '<p class="hint">' + t('h_ppl_none') + '</p>';
-    var h = '<p class="hint">' + t('h_ppl_hint') + '</p><ol class="rank host">';
+    var h = '<p class="hint">' + t('h_ppl_hint') + '</p><button class="btn ghost sm codes" data-act="h-codes">' + t(showPins ? 'h_codes_hide' : 'h_codes_show') + '</button><ol class="rank host">';
     rows.forEach(function (r) {
       var p = BG.player(r.id);
       h += '<li><button class="prow" data-act="h-p" data-id="' + esc(r.id) + '"><span class="nm">' + BG.heart(r.guess) + esc(r.name) + (p && p.fact ? ' <em title="secreto">✎</em>' : '') + '</span>' +
-        (ph === 'lobby' ? '' : '<span class="bar"><i style="width:' + Math.round(100 * Math.min(1, r.n / c)) + '%"></i></span><span class="ct">' + r.n + '/' + c + '</span>') +
+        (showPins ? '<span class="pinv mono">' + esc(p ? p.pin : '') + '</span>' :
+          (ph === 'lobby' ? '' : '<span class="bar"><i style="width:' + Math.round(100 * Math.min(1, r.n / c)) + '%"></i></span><span class="ct">' + r.n + '/' + c + '</span>')) +
         '<span class="go">›</span></button></li>';
     });
     return h + '</ol>';
@@ -266,6 +287,12 @@
       '<label class="lbl" for="h-pct" id="h-pct-l"></label><input id="h-pct" data-in="h-pct" type="range" min="30" max="100" step="5">' +
       '<div id="h-set"></div></div>' +
       '<div class="card"><h3 class="h-pix">' + t('h_links') + '</h3><div id="h-links"></div></div>' +
+      '<details class="card"><summary class="h-pix">' + t('h_rev') + '</summary><div class="lbl">' + t('h_xmas') + '</div><div id="h-xmas"></div>' +
+      '<div class="lbl">' + t('h_pace') + '</div><div id="h-pace"></div><p class="hint">' + t('h_pace_hint') + '</p>' +
+      '<label class="lbl" for="h-v1">' + t('h_v1') + '</label><textarea id="h-v1" class="vs" data-in="h-v" rows="5" maxlength="400" spellcheck="false"></textarea>' +
+      '<label class="lbl" for="h-v2">' + t('h_v2') + '</label><textarea id="h-v2" class="vs" data-in="h-v" rows="3" maxlength="400" spellcheck="false"></textarea>' +
+      '<p class="hint">' + t('h_v_hint') + ' <span id="h-v-ok"></span></p>' +
+      '<div class="row2"><button class="btn ghost" data-act="h-v-def">' + t('h_v_def') + '</button><button class="btn" data-act="h-v-save">' + t('h_v_save') + '</button></div></details>' +
       '<details class="card"><summary class="h-pix">' + t('h_stmts') + '</summary><p class="hint">' + t('h_stmts_hint') + '</p>' +
       '<textarea id="h-stx" data-in="h-stx" rows="12" spellcheck="false" wrap="off"></textarea><p class="hint" id="h-stx-n"></p><p class="hint" id="h-stx-lock"></p>' +
       '<div class="row2"><button class="btn ghost" data-act="h-stx-def">' + t('h_defaults') + '</button><button class="btn" data-act="h-stx-save">' + t('h_save') + '</button></div></details>' +
@@ -274,7 +301,9 @@
       UI.$('h-pa').value = m.pa || '';
       UI.$('h-pct').value = BG.pct();
       UI.$('h-stx').value = draft !== null ? draft : (m.stx || BG.defaultStmtText());
-      stSaved = false;
+      UI.$('h-v1').value = BG.verseText(1);
+      UI.$('h-v2').value = BG.verseText(2);
+      stSaved = false; vSaved = false;
       drawStmtInfo(UI.$('h-stx').value);
     }
     var pa = UI.$('h-pa');
@@ -285,6 +314,8 @@
     UI.put('h-status', statusHTML());
     UI.put('h-action', actionHTML());
     UI.put('h-set', setHTML());
+    UI.put('h-xmas', seg('h-xmas', [[1, t('h_on')], [0, t('h_off')]], BG.xmas() ? 1 : 0, false));
+    UI.put('h-pace', seg('h-pace', [[0.8, t('h_pace_slow')], [1, t('h_pace_mid')], [1.25, t('h_pace_fast')]], BG.pace(), false));
     UI.put('h-links', linksHTML());
     UI.put('h-ppl', pplHTML());
     UI.put('h-stx-lock', BG.phase() === 'lobby' ? '' : t('h_stmts_lock'));

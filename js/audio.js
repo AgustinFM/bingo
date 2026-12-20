@@ -18,12 +18,106 @@
         master.connect(ctx.destination);
       }
       if (ctx.state === 'suspended') ctx.resume();
+      decode();
     } catch (e) { /* sin audio: el juego sigue igual */ }
+  };
+
+  // ---------- pistas grabadas: la música y los efectos del video de la Agente Cigüeña ----------
+  // Solo las usa la pantalla grande. Se bajan y se decodifican para que arranquen en el instante exacto;
+  // si eso no se puede (al abrir el archivo con doble clic no hay "fetch"), suenan con un <audio> normal,
+  // y si tampoco, la revelación usa los sonidos sintetizados de más abajo.
+  var raw = {}, buf = {}, asked = false, live = [];
+  A.STEMS = { on: 'audio/on.mp3', bed: 'audio/bed.mp3', stop: 'audio/stop.mp3', load: 'audio/load.mp3', reveal: 'audio/reveal.mp3' };
+  A.preload = function () {
+    if (asked || !window.fetch || location.protocol === 'file:') return;     // con doble clic no hay fetch: suena con <audio>
+    asked = true;
+    Object.keys(A.STEMS).forEach(function (name) {
+      try {
+        fetch(A.STEMS[name]).then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.arrayBuffer();
+        }).then(function (ab) { raw[name] = ab; decode(); }).catch(function () { /* sin archivo */ });
+      } catch (e) { /* sin fetch */ }
+    });
+  };
+  function decode() {
+    if (!ctx) return;
+    Object.keys(raw).forEach(function (name) {
+      var ab = raw[name];
+      delete raw[name];
+      try {
+        var p = ctx.decodeAudioData(ab, function (b) { buf[name] = b; }, function () {});
+        if (p && p.catch) p.catch(function () {});
+      } catch (e) { /* formato no soportado */ }
+    });
+  }
+  A.has = function (name) { return !!buf[name]; };
+  function drop(h) { var i = live.indexOf(h); if (i >= 0) live.splice(i, 1); }
+  // Toca una pista. Devuelve {stop(segundos de desvanecido)} o null si no hay forma de tocarla.
+  A.stem = function (name, gain) {
+    if (!ctx || !A.STEMS[name]) return null;
+    var vol = gain === undefined ? 1.1 : gain, h = null;
+    try {
+      if (ctx.state === 'suspended') ctx.resume();
+      if (buf[name]) {
+        var src = ctx.createBufferSource(), g = ctx.createGain();
+        src.buffer = buf[name];
+        g.gain.value = vol;
+        src.connect(g); g.connect(master);
+        src.start(ctx.currentTime + 0.02);
+        h = {
+          stop: function (fade) {
+            drop(h);
+            try {
+              var t = ctx.currentTime, f = fade || 0.03;
+              g.gain.setValueAtTime(g.gain.value, t);
+              g.gain.linearRampToValueAtTime(0.0001, t + f);
+              src.stop(t + f + 0.03);
+            } catch (e) { /* ya había terminado */ }
+          },
+          mute: function () {}
+        };
+        src.onended = function () { drop(h); };
+      } else {
+        var el = new Audio(A.STEMS[name]);
+        el.volume = Math.min(1, vol * 0.9);
+        el.muted = A.muted;
+        var pr = el.play();
+        if (pr && pr.catch) pr.catch(function () { drop(h); });
+        h = {
+          stop: function () { drop(h); try { el.pause(); el.src = ''; } catch (e) { /* nada */ } },
+          mute: function (m) { el.muted = m; }
+        };
+        el.onended = function () { drop(h); };
+      }
+      live.push(h);
+      return h;
+    } catch (e) { return null; }
+  };
+  A.stopStems = function (fade) { live.slice().forEach(function (h) { h.stop(fade); }); };
+
+  // La "voz" de la cigüeña: un pitido por letra, con la misma receta del video.
+  A.blip = function (ch) {
+    if (!ctx || A.muted || !ch) return;
+    try {
+      var f = 560 + (ch.toLowerCase().charCodeAt(0) % 7) * 38;
+      if (ch !== ch.toLowerCase()) f *= 1.18;
+      var t = ctx.currentTime + 0.004, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'square';
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.1, t + 0.001);
+      g.gain.setValueAtTime(0.1, t + 0.022);
+      g.gain.linearRampToValueAtTime(0.0001, t + 0.034);
+      o.connect(g); g.connect(master);
+      o.start(t); o.stop(t + 0.05);
+    } catch (e) { /* sin audio */ }
   };
   A.ready = function () { return !!ctx && ctx.state === 'running'; };
   A.setMuted = function (m) {
     A.muted = !!m;
     if (master) master.gain.value = A.muted ? 0 : 0.9;
+    live.forEach(function (h) { h.mute(A.muted); });
   };
 
   var SEMI = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };

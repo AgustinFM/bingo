@@ -19,8 +19,8 @@
 
   // ---------- piezas ----------
   function hero() {
-    var pa = BG.meta().pa;
-    return '<div class="hero"><img class="pix stork" src="img/stork_a.png" alt="" width="68" height="74">' +
+    var pa = BG.meta().pa, x = BG.xmas();
+    return '<div class="hero"><img class="pix stork' + (x ? ' xm' : '') + '" src="img/stork' + (x ? '_xmas' : '') + '_a.png" alt="" width="68" height="' + (x ? 86 : 74) + '">' +
       '<h1 class="logo"><span>BINGO</span><b>' + t('title2') + '</b></h1>' +
       '<p class="sub">' + esc(pa ? t('party_of', { pa: pa }) : t('party')) + '</p></div>';
   }
@@ -37,6 +37,20 @@
   function wordBoth(w) {
     if (!w) return '';
     return w[0] + ' ' + esc(w[1]) + (w[1] !== w[2] ? ' · ' + esc(w[2]) : '');
+  }
+  // La regla de "una firma por persona", con el número que vale en este momento.
+  function ruleLine(short) {
+    var lim = BG.limit();
+    if (lim >= 50) return '';
+    // En la sala de espera todavía no se sabe cuánta gente habrá: si por ahora son pocos, no se promete un número.
+    if (BG.phase() === 'lobby' && !(+BG.meta().limit > 0) && lim > 1) return t('how_4w');
+    if (lim === 1) return t(short ? 'play_rule1' : 'how_4');
+    return t(short ? 'play_rulen' : 'how_4n', { n: lim });
+  }
+  function howHTML() {
+    var r = ruleLine(false);
+    return '<div class="card how"><h3 class="h-pix">' + t('how_t') + '</h3><ol><li>' + t('how_1') + '</li><li>' + t('how_2') + '</li>' +
+      (r ? '<li class="key">' + r + '</li>' : '') + '<li>' + t('how_3') + '</li></ol></div>';
   }
   G.decodeHTML = function () {
     var p = BG.progress(), open = BG.lettersOpen(p), ans = BG.meta().answer, h = '<div class="tiles" aria-hidden="true">';
@@ -67,7 +81,7 @@
       '<button class="btn big" type="submit">' + t('join_go') + '</button>' +
       '</form>' +
       '<button class="link" data-act="rec-open">' + t('join_rec') + '</button></div>';
-    UI.mount(root, 'join:' + BG.lang, html);
+    UI.mount(root, 'join:' + BG.lang + ':' + BG.xmas(), html);
     UI.put('f-guess', guessBtns(form.guess));
   }
 
@@ -144,9 +158,10 @@
       '<div class="codebox"><span>' + t('code_lbl') + '</span><b id="lb-code"></b><small>' + t('code_hint') + '</small></div></div>' +
       '<div class="card"><div class="lbl">' + t('lob_guess') + '</div><div class="guess sm" id="lb-guess"></div>' +
       '<div class="lbl">' + t('lob_fact') + '</div><button class="factbtn" data-act="fact-edit" id="lb-fact"></button></div>' +
-      '<div class="card how"><h3 class="h-pix">' + t('how_t') + '</h3><ol><li>' + t('how_1') + '</li><li>' + t('how_2') + '</li><li>' + t('how_3') + '</li></ol></div>' +
+      '<div id="lb-how"></div>' +
       '<p class="wait"><span class="dots"></span>' + t('lob_wait') + ' <b id="lb-n"></b></p></div>';
     UI.mount(root, 'lobby:' + BG.lang, html);
+    UI.put('lb-how', howHTML());
     UI.put('lb-name', esc(me.name));
     UI.put('lb-code', me.pin.split('').map(function (d) { return '<i>' + d + '</i>'; }).join(''));
     UI.put('lb-guess', guessBtns(me.guess, 'reguess'));
@@ -227,20 +242,22 @@
       }
     } else if (c.k === 'f') {
       h = '<span class="tag">' + (req ? t('cell_who') : t('cell_wild')) + '</span><span class="tx">“' + esc(c.x) + '”</span>';
+    } else if (c.k === 'b') {
+      h = '<span class="tag">' + t('cell_bonus') + '</span><span class="tx">' + esc(c[BG.lang] || c.pt) + '</span>';
     } else {
-      h = '<span class="tx">' + esc(c[BG.lang] || c.pt) + '</span>';
+      h = (c.br ? '<span class="tag">' + t('cell_bridge') + '</span>' : '') + '<span class="tx">' + esc(c[BG.lang] || c.pt) + '</span>';
     }
     if (sig) {
       var s = BG.player(sig.by);
-      h += '<span class="sig">' + esc(s ? s.name : '✓') + '</span>';
+      h += '<span class="sig">' + (c.k === 'b' ? t('m_b_done') : esc(s ? s.name : '✓')) + '</span>';
     }
     return h;
   }
   function cellClass(me, i) {
     var c = board.c[i], sig = BG.sigAt(me.id, i);
-    var txt = c.k === 's' ? (c[BG.lang] || c.pt) : (c.k === 'f' ? c.x : '');
+    var txt = c.k === 's' || c.k === 'b' ? (c[BG.lang] || c.pt) : (c.k === 'f' ? c.x : '');
     var len = txt.length > 44 ? ' l3' : (txt.length > 26 ? ' l2' : ' l1');
-    return 'cell k-' + c.k + len + (sig ? ' signed' : '');
+    return 'cell k-' + c.k + (c.br ? ' br' : '') + len + (sig ? ' signed' : '');
   }
 
   function peopleHTML(me) {
@@ -257,9 +274,14 @@
 
   function helpHTML(me) {
     var lim = BG.limit(), w = BG.myWord(board);
-    return '<div class="card how"><h3 class="h-pix">' + t('how_t') + '</h3><ol><li>' + t('how_1') + '</li><li>' + t('how_2') + '</li><li>' + t('how_3') + '</li></ol></div>' +
+    var has = function (fn) { return board.c.some(fn); };
+    return howHTML() +
       '<div class="card how"><h3 class="h-pix">' + t('help_rules_t') + '</h3><ul><li>' + t('help_r1') + '</li><li>' +
-      (lim >= 50 ? t('help_r2_free') : t('help_r2', { n: lim })) + '</li><li>' + t('help_r3') + '</li><li>' + t('help_r4') + '</li></ul></div>' +
+      (lim >= 50 ? t('help_r2_free') : (lim === 1 ? t('help_r2_one') : t('help_r2', { n: lim }))) + '</li><li>' + t('help_r3') + '</li>' +
+      (lim >= 50 ? '' : '<li>' + t('help_r5') + '</li>') +
+      (has(function (c) { return c.br; }) ? '<li>' + t('help_r6') + '</li>' : '') +
+      (has(function (c) { return c.k === 'b'; }) ? '<li>' + t('help_r7') + '</li>' : '') +
+      '<li>' + t('help_r4') + '</li></ul></div>' +
       '<div class="card"><h3 class="h-pix">' + t('help_me') + '</h3><p class="kv"><span>' + t('join_name') + '</span><b>' + esc(me.name) + '</b></p>' +
       '<p class="kv"><span>' + t('code_chip') + '</span><b class="mono">' + esc(me.pin) + '</b></p>' +
       (w ? '<p class="kv"><span>' + t('you_are') + '</span><b>' + wordBoth(w) + '</b></p>' : '') +
@@ -287,7 +309,8 @@
       (w ? '<span class="chip word"><small>' + t('you_are') + '</small> ' + wordLabel(w) + '</span>' : '<span class="chip word">' + esc(me.name) + '</span>') +
       '<button class="chip code" data-act="code">' + '<small>' + t('code_chip') + '</small> <b class="mono">' + (showCode ? esc(me.pin) : '•••') + '</b></button>');
     for (i = 0; i < n; i++) { UI.cls('c-' + i, cellClass(me, i)); UI.put('c-' + i, cellInner(me, i)); }
-    UI.put('g-tip', mine >= n ? '<b class="ok">' + t('play_full') + '</b>' : t('play_tip'));
+    var rule = ruleLine(true);
+    UI.put('g-tip', mine >= n ? '<b class="ok">' + t('play_full') + '</b>' : t('play_tip') + (rule ? '<span class="rule">' + rule + '</span>' : ''));
     UI.put('g-back', BG.phase() === 'done' ? '<button class="btn ghost wide" data-act="card-back">' + t('done_back') + '</button>' : '');
     UI.put('g-tabs', [['card', t('tab_card') + ' ' + mine + '/' + n], ['people', t('tab_people') + ' ' + BG.players().length], ['help', t('tab_help')]].map(function (x) {
       return '<button data-act="tab" data-v="' + x[0] + '" class="' + (tab === x[0] ? 'on' : '') + '">' + x[1] + '</button>';
@@ -344,8 +367,8 @@
       sub = t('m_p_tx', { me: wordLabel(BG.myWord(board)), them: BG.targetWords(board).map(wordLabel).join(' ' + t('cell_or') + ' ') });
     } else if (c.k === 'f' && req) {
       kick = t('m_f'); main = '“' + esc(c.x) + '”';
-    } else if (c.k === 's') {
-      kick = t('m_s'); main = '“' + esc(c[BG.lang] || c.pt) + '”';
+    } else if (c.k === 's' || c.k === 'b') {
+      kick = t(c.k === 'b' ? 'm_b' : (c.br ? 'm_br' : 'm_s')); main = '“' + esc(c[BG.lang] || c.pt) + '”';
       var other = c[BG.lang === 'es' ? 'pt' : 'es'];
       if (other && other !== (c[BG.lang] || c.pt)) sub = esc(other);
     } else {
@@ -354,13 +377,20 @@
     h += '<div class="sheet sign"><button class="x" data-act="modal-close" aria-label="' + esc(t('m_close')) + '">✕</button>' +
       '<p class="kick">' + kick + '</p><p class="stmt">' + main + '</p>' + (sub ? '<p class="stmt2">' + sub + '</p>' : '');
     if (modal.ok) {
-      h += '<div class="okbox"><p class="kick ok">' + t('m_ok') + '</p><p class="bigsig">' + esc(modal.ok) + '</p></div>';
+      h += '<div class="okbox"><p class="kick ok">' + t(c.k === 'b' ? 'm_b_ok' : 'm_ok') + '</p><p class="bigsig">' + esc(modal.ok) + '</p></div>';
     } else if (sig) {
       var s = BG.player(sig.by);
-      h += '<div class="okbox"><p class="hint">' + t('m_by') + '</p><p class="bigsig">' + esc(s ? s.name : '?') + '</p></div>' +
+      h += '<div class="okbox"><p class="hint">' + t(c.k === 'b' ? 'm_b_by' : 'm_by') + '</p><p class="bigsig">' + (c.k === 'b' ? t('m_b_done') : esc(s ? s.name : '?')) + '</p></div>' +
         '<div class="row2"><button class="btn ghost" data-act="undo">' + (UI.isArmed('undo') ? t('m_undo2') : t('m_undo')) + '</button>' +
         '<button class="btn" data-act="modal-close">' + t('m_close') + '</button></div>';
+    } else if (c.k === 'b') {
+      h += '<p class="pass">' + t('m_b_tx') + '</p><button class="btn big go" data-act="bonus">' + t('m_b_go') + '</button>';
     } else {
+      if (c.k === 's') {
+        var rule = ruleLine(true), used = BG.usedSigners(me.id, board);
+        if (c.br) h += '<p class="note br">' + t('m_br_tx') + '</p>';
+        if (rule) h += '<p class="note">' + rule + (used.length ? ' ' + esc(t('m_used', { names: used.join(', ') })) : '') + '</p>';
+      }
       h += '<p class="pass">' + t('m_pass') + '</p><div class="pin' + (modal.shake ? ' shake' : '') + '">';
       for (var d = 0; d < 3; d++) h += '<i class="' + (d < modal.digits.length ? 'f' : '') + '">' + (d < modal.digits.length ? '●' : '') + '</i>';
       h += '</div><p class="err" role="alert">' + esc(modal.err) + '</p>';
@@ -387,7 +417,7 @@
       var mine = modal;
       setTimeout(function () { if (modal === mine) closeModal(); }, 1200);
     } else {
-      modal.err = t(res.err, { name: res.signer ? res.signer.name : '', n: res.n });
+      modal.err = t(res.err, { name: res.signer ? res.signer.name : '', n: res.n, lim: res.lim });
       modal.digits = ''; modal.shake = (modal.shake || 0) + 1;
       BG.Audio.play('err'); UI.buzz([30, 40, 30]);
     }
@@ -406,6 +436,17 @@
     if (modal.digits.length === 3) { var pin = modal.digits; drawModal(); setTimeout(function () { trySign(pin); }, 120); return; }
     drawModal();
   });
+  // El bonus no lo firma nadie: lo marca el dueño del cartón cuando lo cumple.
+  UI.on('bonus', function () {
+    var me = G.me();
+    if (!modal || !me || !board || !board.c[modal.i] || board.c[modal.i].k !== 'b' || BG.sigAt(me.id, modal.i)) return;
+    Net.set('pub/sigs/' + me.id + '/c' + modal.i, { by: me.id, at: Net.SV });
+    modal.ok = t('m_b_done'); modal.err = '';
+    BG.Audio.play('sign'); UI.buzz(40);
+    var mine = modal;
+    setTimeout(function () { if (modal === mine) closeModal(); }, 1200);
+    drawModal();
+  });
   UI.on('undo', function () {
     var me = G.me();
     if (!modal || !me) return;
@@ -419,15 +460,23 @@
     UI.mount(root, 'watch:' + BG.lang, '<div class="scr watch"><div class="arrow" aria-hidden="true">▲<br>▲<br>▲</div><h1 class="h-pix">' + t('watch_t') + '</h1><p>' + t('watch_s') + '</p></div>');
   }
 
+  // La bendición de la pantalla final (y el saludo navideño), en el idioma del celular.
+  function blessHTML() {
+    var v = BG.verse(2), h = '';
+    if (BG.xmas()) h += '<span class="xm">' + t('xmas_hi') + '</span>';
+    if (v) h += '“' + esc(v[BG.lang] || v.pt) + '”' + (v.ref ? '<em>' + esc(v.ref) + '</em>' : '');
+    return h ? '<p class="bless">' + h + '</p>' : '';
+  }
+
   function renderDone(me) {
     var ans = BG.meta().answer === 'o' ? 'o' : 'a', right = me.guess === ans;
     var ps = BG.players(), ok = ps.filter(function (p) { return p.guess === ans; }).length;
     var html = '<div class="scr done ' + ans + '"><img class="pix stork" src="img/stork_' + (ans === 'a' ? 'pink' : 'blue') + '_b.png" alt="" width="68" height="74">' +
       '<h1 class="bigreveal">' + t('done_' + ans) + '</h1>' +
       '<div class="card tac verdict ' + (right ? 'yes' : 'no') + '"><p class="h-pix">' + (right ? t('done_right') : esc(t('done_wrong', { g: t(me.guess === 'o' ? 'boy' : 'girl') }))) + '</p>' +
-      '<p class="hint">' + t('done_stats', { n: ok, t: ps.length }) + '</p></div>' +
+      '<p class="hint">' + t('done_stats', { n: ok, t: ps.length }) + '</p>' + blessHTML() + '</div>' +
       '<button class="btn ghost wide" data-act="card-view">' + t('done_card') + '</button></div>';
-    if (UI.mount(root, 'done:' + BG.lang + ':' + ans + ':' + right + ':' + ok + ':' + ps.length, html)) {
+    if (UI.mount(root, 'done:' + BG.lang + ':' + ans + ':' + right + ':' + ok + ':' + ps.length + ':' + BG.xmas(), html)) {
       if (seen.done !== ans) {
         seen.done = ans;
         UI.buzz(right ? [80, 60, 80, 60, 300] : [300]);

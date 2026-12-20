@@ -31,12 +31,15 @@
 
   // ---------- esqueleto ----------
   function skeleton() {
-    return '<div class="tv-stage" id="tv-stage"><div class="tv-bg"></div><div id="tv-dash">' +
+    var step = function (pt, es) { return '<li><span>' + pt + '<small>' + es + '</small></span></li>'; };
+    return '<div class="tv-stage" id="tv-stage"><div class="tv-bg"></div><div class="snow" aria-hidden="true"></div><div id="tv-dash">' +
       '<header class="tv-top"><span class="rec"><i></i><b id="tv-kick"></b></span><span class="pa" id="tv-pa"></span></header>' +
       '<section class="tv-sec" id="tv-lobby" hidden>' +
       '<div class="lb-qr"><div class="qrbox" id="tv-qr"></div><p class="url" id="tv-url"></p></div>' +
-      '<div class="lb-how"><h1 class="tv-logo"><span>BINGO</span><b>DO BEBÊ</b></h1><ol class="steps">' +
-      '<li>Aponte a câmera do celular para o código</li><li>Escreva seu nome e dê seu palpite: menino ou menina?</li><li>Guarde seu código secreto. Ele é a sua assinatura!</li></ol></div>' +
+      '<div class="lb-how"><h1 class="tv-logo"><span>BINGO</span><b>DO BEBÊ<i class="xtag">ESPECIAL DE NATAL</i></b></h1><ol class="steps">' +
+      step('Aponte a câmera do celular para o código', 'Apunta la cámara del celular al código') +
+      step('Escreva seu nome e dê seu palpite: menino ou menina?', 'Escribe tu nombre y tu apuesta: ¿niño o niña?') +
+      step('Guarde seu código secreto. Ele é a sua assinatura!', 'Guarda tu código secreto. ¡Es tu firma!') + '</ol></div>' +
       '<div class="lb-names"><h2 id="tv-n"></h2><div class="names" id="tv-names"></div></div></section>' +
       '<section class="tv-sec" id="tv-play" hidden><div class="pl-main"><div class="tiles big" id="tv-tiles"></div>' +
       '<div class="meter"><div class="pctbig" id="tv-pct"></div><div class="mright"><p class="state" id="tv-state"></p>' +
@@ -44,13 +47,20 @@
       '<p class="count" id="tv-count"></p></div></div><p class="plhint" id="tv-hint"></p></div>' +
       '<aside class="pl-side"><h2>NA FRENTE</h2><ol class="tvrank" id="tv-rank"></ol><div id="tv-lowbox"><h2>PRECISAM DE AJUDA</h2><ol class="tvrank low" id="tv-low"></ol></div></aside></section>' +
       '<footer class="tv-foot"><div class="tug" id="tv-tug"></div><div class="ticker" id="tv-ticker"></div><div class="miniqr" id="tv-miniqr"></div></footer></div>' +
-      '<div class="tv-rev" id="tv-rev" hidden><canvas id="rv-scene" width="480" height="270"></canvas><div class="rv-tint" id="rv-tint"></div>' +
-      '<div class="rv-card" id="rv-card" hidden><b>SINAL INTERROMPIDO</b><span>TRANSMISSÃO NÃO AUTORIZADA DETECTADA</span></div>' +
+      // la revelación: escena de pixeles + textos encima
+      '<div class="tv-rev" id="tv-rev" hidden><canvas id="rv-scene" width="480" height="270"></canvas><div class="rv-crt"></div>' +
+      '<div class="rv-hud" id="rv-hud" hidden><span class="l"><i></i>SINAL PIRATA</span><span class="r" id="rv-clock"></span></div>' +
+      '<div class="rv-card" id="rv-card" hidden><b>SINAL INTERROMPIDO</b><span>SEÑAL INTERRUMPIDA</span></div>' +
       '<div class="rv-bars" id="rv-bars" hidden><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
-      '<div class="rv-dialog" id="rv-dialog" hidden><p id="rv-line"></p><small id="rv-sub"></small></div>' +
+      '<div class="rv-load" id="rv-load" hidden><p class="lt">DESENCRIPTANDO A ÚLTIMA LETRA<span class="dots"></span></p><div class="tiles big" id="rv-tiles"></div>' +
+      '<div class="lrow"><div class="lbar"><i id="rv-lbar"></i></div><b id="rv-lpct"></b></div></div>' +
+      '<div class="rv-dlg" id="rv-dlg" hidden><span class="who" id="rv-who"></span>' +
+      '<div class="row pt"><b>PT</b><p id="rv-pt"></p></div><div class="row es"><b>ES</b><p id="rv-es"></p></div><i class="nx"></i></div>' +
       '<div class="rv-count" id="rv-count" hidden></div>' +
-      '<div class="rv-right" id="rv-right" hidden><div class="tiles big" id="rv-tiles"></div><h1 id="rv-big"></h1><h2 id="rv-big2"></h2><div class="rv-res" id="rv-res"></div></div>' +
+      '<div class="rv-fin" id="rv-fin" hidden><h1 id="rv-big"></h1><h2 id="rv-big2"></h2><div class="cong" id="rv-cong"></div>' +
+      '<div class="rv-res" id="rv-res"></div><div class="rv-bless" id="rv-bless"></div></div>' +
       '<canvas id="rv-conf" width="960" height="540"></canvas><div class="rv-flash" id="rv-flash"></div></div>' +
+      '<div class="lights" aria-hidden="true"></div>' +
       '<div class="tv-lock" id="tv-lockmark" hidden></div>' +
       '<div class="tv-setup" id="tv-setup" hidden></div></div>';
   }
@@ -65,7 +75,7 @@
   function loadImages() {
     if (imgAsked) return;
     imgAsked = true;
-    ['sky', 'stork_a', 'stork_b', 'stork_pink_a', 'stork_pink_b', 'stork_blue_a', 'stork_blue_b', 'bundle_q', 'bundle_pink', 'bundle_blue'].forEach(function (n) {
+    ['sky', 'stork_a', 'stork_b', 'stork_pink_a', 'stork_pink_b', 'stork_blue_a', 'stork_blue_b', 'bundle_q', 'bundle_pink', 'bundle_blue', 'hat'].forEach(function (n) {
       var im = new Image();
       im.src = 'img/' + n + '.png';
       IMG[n] = im;
@@ -222,12 +232,26 @@
     var bar = UI.$('tv-bar');
     if (bar) bar.style.width = (p * 100).toFixed(1) + '%';
     UI.put('tv-count', '<b>' + tot + '</b> de ' + goal + ' assinaturas');
-    UI.put('tv-hint', full ? 'Falta só a última letra… e só os papais podem liberar.' : 'Cada assinatura decifra um pouco mais. Faltam <b>' + Math.max(0, goal - tot) + '</b>!');
+    drawHint();
     var rows = BG.ranking(), c = BG.cells(), topN = rows.length > 9 ? 5 : Math.min(rows.length, 8);
     UI.put('tv-rank', rows.slice(0, topN).map(function (r, i) { return rankRow(r, c, i + 1); }).join(''));
     var low = rows.length > 9 ? rows.filter(function (r) { return !r.full; }).slice(-4).reverse() : [];
     UI.show('tv-lowbox', low.length > 0);
     UI.put('tv-low', low.map(function (r) { return rankRow(r, c, '!'); }).join(''));
+  }
+
+  // La pista de abajo rota cada pocos segundos: avance y regla de las firmas, en portugués y en español.
+  function drawHint() {
+    if (!root || BG.phase() === 'lobby') return;
+    var tot = BG.total(), goal = BG.goal(), left = Math.max(0, goal - tot), lim = BG.limit(), list;
+    if (BG.progress() >= 1) {
+      list = ['Falta só a última letra… e só os papais podem liberar.', 'Falta solo la última letra… y solo los papás pueden liberarla.'];
+    } else {
+      list = ['Cada assinatura decifra um pouco mais. Faltam <b>' + left + '</b>!', 'Cada firma descifra un poco más. ¡Faltan <b>' + left + '</b>!'];
+      if (lim === 1) list.push('Cada pessoa só pode assinar <b>1 frase</b> por cartela. Escolham bem!', 'Cada persona solo puede firmar <b>1 frase</b> por cartón. ¡Elijan bien!');
+      else if (lim < 50) list.push('A mesma pessoa assina no máximo <b>' + lim + ' frases</b> por cartela.', 'La misma persona firma máximo <b>' + lim + ' frases</b> por cartón.');
+    }
+    UI.put('tv-hint', list[Math.floor(Date.now() / 7000) % list.length]);
   }
 
   function drawFoot() {
@@ -255,11 +279,18 @@
     prev = cur;
     if (!old) return;
     var id, k, name = function (pid) { return '<b>' + esc(cur.players[pid] || '?') + '</b>'; };
-    var joins = 0, signs = 0;
+    var joins = 0, signs = 0, bonus = BG.bonusText();
     for (id in cur.players) {
       if (!(id in old.players)) { joins++; if (joins <= 3) say(name(id) + ' entrou no jogo', 'join'); continue; }
       var was = old.sigs[id] || {}, now = cur.sigs[id] || {}, count = 0;
-      for (k in now) { count++; if (!was[k]) { signs++; if (signs <= 3) say(name(now[k]) + ' assinou a cartela de ' + name(id), 'sign'); } }
+      for (k in now) {
+        count++;
+        if (was[k]) continue;
+        signs++;
+        if (signs > 3) continue;
+        if (now[k] === id) say(name(id) + (bonus ? ': “' + esc(bonus) + '” <b>★ BÔNUS</b>' : ' marcou um <b>★ BÔNUS</b>'), 'sign');
+        else say(name(now[k]) + ' assinou a cartela de ' + name(id), 'sign');
+      }
       if (count >= c && Object.keys(was).length < c) { say('CARTELA CHEIA! ' + name(id) + ' completou tudo', 'full'); A.play('full'); }
       else if (cur.lines[id] > (old.lines[id] || 0)) { say('BINGO! ' + name(id) + ' fechou uma linha', 'line'); A.play('line'); }
     }
@@ -279,7 +310,8 @@
     el.classList.add('pulse');
   }
   function pumpFeed() {
-    if (!root || !feed.length || Date.now() - feedShownAt < 1700) return;
+    drawHint();
+    if (!root || !feed.length || Date.now() - feedShownAt < 2600) return;
     var f = feed.shift(), el = UI.$('tv-ticker');
     feedShownAt = Date.now();
     if (!el) return;
@@ -290,17 +322,154 @@
   }
 
   // ---------- lienzo de la revelación ----------
-  var stars = [], confetti = [], noiseCv = null;
+  // La escena es la del video de la Agente Cigüeña: 480 x 270 pixeles ampliados x4.
+  var HOR = 150;                     // línea del horizonte
+  var HEART = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
+  var stars = [], flakes = [], hearts = [], confetti = [], burst = [], noiseCv = null, gridCv = null;
   function initVis() {
-    vis = { mode: 'off', x: -160, tx: -160, kind: '', bundle: 'q', talk: false, hopUntil: 0, joy: false, conf: '', dim: 0 };
+    var i;
+    vis = { mode: 'off', t0: performance.now(), talk: false, hopUntil: 0, conf: '', loadAt: 0, loadLen: 1, finAt: 0, xmas: BG.xmas() };
     stars = [];
-    for (var i = 0; i < 70; i++) stars.push([Math.floor(Math.random() * 480), Math.floor(Math.random() * 190), Math.random() * 6.28, 0.6 + Math.random() * 1.8]);
-    confetti = [];
+    for (i = 0; i < 70; i++) stars.push([Math.floor(Math.random() * 480), Math.floor(Math.random() * 118), Math.random() * 6.28]);
+    flakes = [];
+    for (i = 0; i < 90; i++) flakes.push([Math.random() * 480, Math.random() * 280, 9 + Math.random() * 16, Math.random() * 6.28, Math.random() < 0.25 ? 2 : 1]);
+    hearts = [];
+    for (i = 0; i < 26; i++) hearts.push([10 + Math.random() * 460, 0.4 + Math.random() * 7.1, 2 + Math.floor(Math.random() * 2), i % 3]);
+    confetti = []; burst = [];
   }
-  function cloud(c, x, y, w, col) {
+  function ok(im) { return im && im.complete && im.naturalWidth; }
+  // Las líneas del piso que se abren en abanico no cambian: se dibujan una sola vez.
+  function gridLayer() {
+    if (gridCv) return gridCv;
+    gridCv = document.createElement('canvas');
+    gridCv.width = 480; gridCv.height = 270;
+    var g = gridCv.getContext('2d'), k, y;
+    g.fillStyle = '#ff2a6d';
+    for (k = -14; k <= 14; k++) {
+      var x0 = 240 + k * 5, x1 = 240 + k * 64;
+      for (y = HOR; y < 270; y++) g.fillRect(Math.round(x0 + (x1 - x0) * (y - HOR) / (270 - HOR)), y, 1, 1);
+    }
+    g.fillStyle = '#ff78c8';
+    g.fillRect(0, HOR, 480, 1);
+    return gridCv;
+  }
+  function sparkle(c, x, y, n, col) {
     c.fillStyle = col;
-    c.fillRect(x + 8, y, w - 16, 10); c.fillRect(x, y + 6, w, 12); c.fillRect(x + 14, y - 6, w * 0.4, 8); c.fillRect(x + w * 0.5, y - 4, w * 0.3, 6);
+    c.fillRect(x - n, y, 2 * n + 1, 1);
+    c.fillRect(x, y - n, 1, 2 * n + 1);
   }
+  function pine(c, x, h, now, seed) {             // pinito de Navidad parado en el horizonte, con foquitos
+    var y0 = HOR - h, i;
+    c.fillStyle = '#3a2210';
+    c.fillRect(x - 1, HOR - 3, 2, 3);
+    for (i = 0; i < h - 3; i++) {
+      var tier = i % Math.ceil((h - 3) / 3), w = 1 + Math.floor(i / Math.ceil((h - 3) / 3)) * 2 + tier;
+      c.fillStyle = i % 2 ? '#0e4a36' : '#125c42';
+      c.fillRect(x - w, y0 + i, 2 * w, 1);
+    }
+    c.fillStyle = '#ffd23f';
+    c.fillRect(x - 1, y0 - 2, 2, 2);
+    var cols = ['#ff4d5e', '#ffd23f', '#2ec5ff', '#ff5fa2', '#ffffff'];
+    for (i = 0; i < 6; i++) {
+      if ((Math.floor(now / 420) + i + seed) % 3 === 0) continue;
+      c.fillStyle = cols[(i + seed) % cols.length];
+      var ly = y0 + 4 + Math.floor(i * (h - 8) / 6), lw = Math.max(1, Math.floor((ly - y0) / 3));
+      c.fillRect(x + ((i * 7 + seed * 3) % (2 * lw + 1)) - lw, ly, 1, 1);
+    }
+  }
+  function drawHeart(c, x, y, s, col, edge) {
+    var i, j;
+    c.fillStyle = edge;
+    for (j = 0; j < HEART.length; j++) for (i = 0; i < 7; i++) if (HEART[j].charAt(i) === 'X') c.fillRect(x + (i - 1) * s, y + (j - 1) * s, 3 * s, 3 * s);
+    c.fillStyle = col;
+    for (j = 0; j < HEART.length; j++) for (i = 0; i < 7; i++) if (HEART[j].charAt(i) === 'X') c.fillRect(x + i * s, y + j * s, s, s);
+  }
+
+  function drawPix(c, now) {
+    var t = (now - vis.t0) / 1000, i;
+    if (ok(IMG.sky)) c.drawImage(IMG.sky, 0, 0, 480, 270);
+    else { c.fillStyle = '#1a0b36'; c.fillRect(0, 0, 480, 270); }
+    for (i = 0; i < stars.length; i++) {
+      var v = Math.sin(t * 2.5 + stars[i][2]);
+      if (v < -0.2) continue;
+      c.fillStyle = v > 0.7 ? '#fff' : '#968cc8';
+      c.fillRect(stars[i][0], stars[i][1], 1, 1);
+    }
+    if (vis.xmas) {                                // estrella de Belén y pinos
+      var tw = 0.8 + 0.2 * Math.sin(t * 3.1), sx0 = 214, sy0 = 34;
+      c.fillStyle = 'rgba(255,246,200,.22)';
+      c.fillRect(sx0 - 3, sy0 - 3, 7, 7);
+      c.fillStyle = '#fff6c8';
+      c.fillRect(sx0 - Math.round(9 * tw), sy0, 2 * Math.round(9 * tw) + 1, 1);
+      c.fillRect(sx0, sy0 - Math.round(11 * tw), 1, Math.round(11 * tw) + Math.round(30 * tw));
+      c.fillRect(sx0 - 2, sy0 - 2, 5, 5);
+      c.fillStyle = '#fff';
+      c.fillRect(sx0 - 1, sy0 - 1, 3, 3);
+      c.fillRect(sx0 - 4, sy0 - 4, 1, 1); c.fillRect(sx0 + 4, sy0 - 4, 1, 1); c.fillRect(sx0 - 4, sy0 + 4, 1, 1); c.fillRect(sx0 + 4, sy0 + 4, 1, 1);
+      pine(c, 186, 26, now, 0); pine(c, 206, 17, now, 2); pine(c, 416, 30, now, 1); pine(c, 440, 20, now, 3); pine(c, 462, 14, now, 4);
+    }
+    // piso: líneas que avanzan + abanico fijo
+    var ph = (t * 0.8) % 1;
+    for (i = 0; i <= 9; i++) {
+      var u = (i + ph) / 9;
+      c.fillStyle = u > 0.08 ? '#ff2a6d' : '#961e6e';
+      c.fillRect(0, Math.floor(HOR + (270 - HOR) * Math.pow(u, 2.1)), 480, 1);
+    }
+    c.drawImage(gridLayer(), 0, 0);
+    // el paquete misterioso, flotando (y temblando cuando está por abrirse)
+    var amp = 0;
+    if (vis.loadAt) amp = 3.5 * Math.pow(BG.clamp((now - vis.loadAt) / vis.loadLen, 0, 1), 1.2);
+    var bx = Math.round(298 + Math.sin(t * 55) * amp), by = Math.round(26 + 3 * Math.sin(t * 2.2));
+    if (Math.floor(t * 4) % 2 === 0) { sparkle(c, 290, 40, 3, '#05d9e8'); sparkle(c, 372, 70, 2, '#fff'); }
+    else { sparkle(c, 378, 34, 3, '#05d9e8'); sparkle(c, 288, 82, 2, '#fff'); }
+    if (ok(IMG.bundle_q)) c.drawImage(IMG.bundle_q, bx, by, 68, 68);
+    // la agente
+    var hop = now < vis.hopUntil ? -Math.round(Math.abs(Math.sin((vis.hopUntil - now) / 260 * Math.PI)) * 8) : 0;
+    var sx = 24, sy = 46 + (Math.floor(t * 2.5) % 2) * 2 + hop;
+    var st = IMG[vis.talk && Math.floor(t * 12) % 2 === 0 ? 'stork_b' : 'stork_a'];
+    if (ok(st)) c.drawImage(st, sx, sy, 136, 148);
+    if (vis.xmas && ok(IMG.hat)) c.drawImage(IMG.hat, sx + 52, sy - 22, 52, 36);
+    if (vis.xmas) {                                // nieve
+      for (i = 0; i < flakes.length; i++) {
+        var f = flakes[i], fy = (f[1] + t * f[2]) % 280 - 6, fx = (f[0] + Math.sin(t * 0.9 + f[3]) * 7 + 480) % 480;
+        c.fillStyle = f[4] === 2 ? '#fff' : 'rgba(255,255,255,.75)';
+        c.fillRect(Math.round(fx), Math.round(fy), f[4], f[4]);
+      }
+    }
+  }
+
+  // La fiesta: fondo del color de la respuesta, rayos que giran, corazones que suben.
+  function drawFin(c, now) {
+    var t = (now - vis.finAt) / 1000, pink = vis.conf === 'a', i;
+    c.fillStyle = pink ? '#ff96c8' : '#78b4ff';
+    c.fillRect(0, 0, 480, 270);
+    var cx = 240, cy = 100, a0 = t * 0.35;
+    c.fillStyle = pink ? '#ff80ba' : '#5fa0f5';
+    for (i = 0; i < 14; i++) {
+      var r0 = a0 + i * Math.PI / 7, r1 = r0 + Math.PI / 14;
+      c.beginPath();
+      c.moveTo(cx, cy); c.lineTo(cx + 600 * Math.cos(r0), cy + 600 * Math.sin(r0)); c.lineTo(cx + 600 * Math.cos(r1), cy + 600 * Math.sin(r1));
+      c.closePath(); c.fill();
+    }
+    c.fillStyle = pink ? '#ffafd6' : '#a0cdff';
+    c.beginPath(); c.arc(cx, cy, 70, 0, 6.2832); c.fill();
+    c.fillStyle = pink ? '#ffc8e4' : '#c3e1ff';
+    c.beginPath(); c.arc(cx, cy, 44, 0, 6.2832); c.fill();
+    var hc = pink ? ['#ff2882', '#ffffff', '#dc3cc8'] : ['#1e6eff', '#ffffff', '#5ac8ff'], edge = pink ? '#780a3c' : '#0a2f78';
+    for (i = 0; i < hearts.length; i++) {
+      var h = hearts[i];
+      if (t < h[1]) continue;
+      var age = (t - h[1]) % 9.5, y = 280 - age * (34 + 8 * h[2]);
+      if (y < -30) continue;
+      drawHeart(c, Math.round(h[0] + 10 * Math.sin(age * 2 + h[0])), Math.round(y), h[2], hc[h[3]], edge);
+    }
+    var kind = pink ? 'pink' : 'blue';
+    var st = IMG['stork_' + kind + (Math.floor(t * 6) % 2 === 0 && (t < 2.4 || t % 6 < 1.2) ? '_b' : '_a')];
+    if (ok(st)) c.drawImage(st, -8, 128 + (Math.floor(t * 4) % 2) * 2, 136, 148);
+    var bd = IMG['bundle_' + kind];
+    if (ok(bd)) c.drawImage(bd, 396, Math.round(192 - Math.abs(Math.sin(t * 5)) * 8), 68, 68);
+  }
+
   function drawScene(now) {
     var cv = UI.$('rv-scene');
     if (!cv || !vis) return;
@@ -314,59 +483,51 @@
       c.drawImage(noiseCv, 0, 0, 480, 270);
       c.fillStyle = 'rgba(14,6,30,.35)';
       c.fillRect(0, (now / 6) % 300 - 30, 480, 26);
-      return;
+    } else if (vis.mode === 'pix') {
+      drawPix(c, now);
+    } else if (vis.mode === 'fin') {
+      drawFin(c, now);
+    } else {
+      c.fillStyle = '#000'; c.fillRect(0, 0, 480, 270);
     }
-    if (vis.mode !== 'pix') { c.fillStyle = '#000'; c.fillRect(0, 0, 480, 270); return; }
-    if (IMG.sky && IMG.sky.complete && IMG.sky.naturalWidth) c.drawImage(IMG.sky, 0, 0, 480, 270);
-    else { c.fillStyle = '#1a0b36'; c.fillRect(0, 0, 480, 270); }
-    if (vis.conf) {                                   // el cielo se tiñe con la respuesta
-      c.fillStyle = vis.conf === 'a' ? 'rgba(214,40,120,.62)' : 'rgba(20,110,225,.62)';
-      c.fillRect(0, 0, 480, 270);
-    }
-    for (i = 0; i < stars.length; i++) {
-      var s = stars[i], a = 0.35 + 0.65 * Math.abs(Math.sin(now / 900 * s[3] + s[2]));
-      c.fillStyle = 'rgba(255,255,255,' + a.toFixed(2) + ')';
-      c.fillRect(s[0], s[1], 1, 1);
-      if (i % 9 === 0) { c.fillRect(s[0] - 1, s[1], 3, 1); c.fillRect(s[0], s[1] - 1, 1, 3); }
-    }
-    var drift = (now / 90) % 620;
-    cloud(c, 500 - drift, 34, 70, 'rgba(255,255,255,.10)');
-    cloud(c, 720 - drift, 70, 96, 'rgba(255,255,255,.07)');
-    cloud(c, 380 - drift * 0.6, 120, 60, 'rgba(255,255,255,.06)');
-    // la nube donde se para la cigüeña
-    cloud(c, 6, 232, 220, 'rgba(244,239,255,.92)');
-    cloud(c, 40, 244, 170, 'rgba(200,190,235,.9)');
-    // cigüeña
-    vis.x += (vis.tx - vis.x) * 0.085;
-    var hop = 0;
-    if (now < vis.hopUntil) hop = -Math.abs(Math.sin((vis.hopUntil - now) / 260 * Math.PI)) * 12;
-    else if (vis.joy) hop = -Math.abs(Math.sin(now / 230)) * 14;
-    else if (Math.abs(vis.tx - vis.x) > 3) hop = -Math.abs(Math.sin(now / 120)) * 7;
-    var sx = Math.round(vis.x), sy = Math.round(88 + Math.sin(now / 420) * 1.5 + hop);
-    var open = vis.talk ? (Math.floor(now / 115) % 2 === 0) : (vis.joy && Math.floor(now / 300) % 2 === 0);
-    var key = 'stork' + (vis.kind ? '_' + vis.kind : '') + (open ? '_b' : '_a');
-    var st = IMG[key];
-    if (st && st.complete && st.naturalWidth) c.drawImage(st, sx, sy, 136, 148);
-    var bd = IMG['bundle_' + vis.bundle];
-    if (bd && bd.complete && bd.naturalWidth) c.drawImage(bd, sx + 100, sy + 30 + Math.round(Math.sin(now / 300) * 2), 68, 68);
-    if (vis.dim) { c.fillStyle = 'rgba(14,6,30,' + vis.dim + ')'; c.fillRect(0, 0, 480, 270); }
   }
+
   function drawConfetti(now) {
     var cv = UI.$('rv-conf');
     if (!cv) return;
-    var c = cv.getContext('2d');
+    var c = cv.getContext('2d'), i, p;
     c.clearRect(0, 0, 960, 540);
     if (!vis || !vis.conf) return;
-    var cols = vis.conf === 'a' ? ['#ff5fa2', '#ffd23f', '#ffffff', '#ff2a6d', '#ffb3d1'] : ['#2ec5ff', '#ffd23f', '#ffffff', '#1f7dff', '#b3e6ff'];
+    var cols = vis.conf === 'a' ? ['#ff5fa2', '#ffd23f', '#ffffff', '#ff2a6d', '#ffb3d1', '#be5aff'] : ['#2ec5ff', '#ffd23f', '#ffffff', '#1f7dff', '#b3e6ff', '#78e6ff'];
     while (confetti.length < 150) confetti.push({ x: Math.random() * 960, y: -Math.random() * 540, vy: 1.2 + Math.random() * 2.6, s: 4 + Math.floor(Math.random() * 3) * 2, ph: Math.random() * 6.28, c: cols[Math.floor(Math.random() * cols.length)], w: 0.6 + Math.random() });
-    for (var i = 0; i < confetti.length; i++) {
-      var p = confetti[i];
+    for (i = 0; i < confetti.length; i++) {
+      p = confetti[i];
       p.y += p.vy; p.x += Math.sin(now / 400 * p.w + p.ph) * 1.2;
       if (p.y > 548) { p.y = -8; p.x = Math.random() * 960; }
       c.fillStyle = p.c;
       c.fillRect(Math.round(p.x / 2) * 2, Math.round(p.y / 2) * 2, p.s, Math.floor(now / 160 + p.ph) % 2 ? p.s : p.s / 2);
     }
+    var t = (now - vis.finAt) / 1000;               // el estallido del primer instante
+    for (i = 0; i < burst.length; i++) {
+      p = burst[i];
+      var age = t - p.t0;
+      if (age < 0 || age > 5) continue;
+      var e = (1 - Math.exp(-age * 2.2)) / 2.2;
+      var x = p.x + p.vx * e, y = p.y + p.vy * e + 70 * age * age + 50 * age;
+      if (y > 548) continue;
+      c.fillStyle = cols[p.c];
+      c.fillRect(Math.round(x / 2) * 2, Math.round(y / 2) * 2, Math.floor(age * 8 + p.ph) % 2 ? 6 : 2, 6);
+    }
   }
+  function makeBurst() {
+    burst = [];
+    for (var i = 0; i < 180; i++) {
+      var g = (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+      burst.push({ t0: 0.1 + Math.random() * 0.08, x: 480 + g * 30, y: 230 + (Math.random() - 0.5) * 20, vx: g * 560 + (Math.random() - 0.5) * 300, vy: -(160 + Math.random() * 440), c: Math.floor(Math.random() * 6), ph: Math.random() * 6 });
+    }
+  }
+
+  var clockShown = '';
   function loop(now) {
     raf = 0;
     if (!root || !vis) return;
@@ -374,59 +535,112 @@
     if (!el || el.hidden) return;
     drawScene(now);
     drawConfetti(now);
+    var sec = Math.floor((now - vis.t0) / 1000), txt = 'CH 404  00:' + ('0' + Math.floor(sec / 60) % 60).slice(-2) + ':' + ('0' + sec % 60).slice(-2);
+    if (txt !== clockShown) { clockShown = txt; UI.put('rv-clock', txt); }
     raf = requestAnimationFrame(loop);
   }
   function startLoop() { if (!raf) raf = requestAnimationFrame(loop); }
 
   // ---------- la revelación ----------
-  function typeLine(text, sub, speed) {
-    var line = UI.$('rv-line'), small = UI.$('rv-sub');
-    if (!line) return;
-    UI.show('rv-dialog', true);
-    small.textContent = sub || '';
-    line.textContent = '';
+  var CPS = 20;                      // letras por segundo: despacio, para que dé tiempo de leer
+  var LOAD_LEN = 3.8, LOAD_FILL = 2.2;
+  var PHONES_AFTER = 5;              // segundos entre la respuesta en la pantalla grande y el aviso a los celulares
+
+  // Lo que dice la Agente Cegonha, siempre en los dos idiomas a la vez: arriba portugués, abajo español.
+  function script(test) {
+    var pa = (BG.meta().pa || '').trim(), x = BG.xmas(), v = BG.verse(1), L = [];
+    if (test) {
+      return [
+        { pt: 'Psiu… isto é só um ensaio. A resposta não aparece.', es: 'Pst… esto es solo un ensayo. La respuesta no sale.' },
+        { pt: 'Dá para ler com calma? O som está bom? Então vamos contar!', es: '¿Se alcanza a leer con calma? ¿Se oye bien? ¡A contar!' }
+      ];
+    }
+    L.push(x ? { pt: 'Psiu… aqui é a Agente Cegonha, em missão especial de Natal.', es: 'Pst… aquí la Agente Cigüeña, en misión especial de Navidad.' }
+      : { pt: 'Psiu… aqui é a Agente Cegonha, com uma entrega especial.', es: 'Pst… aquí la Agente Cigüeña, con una entrega especial.' });
+    L.push({ pt: 'Vocês já decifraram cinco letras: M, E, N, I, N…', es: 'Ya descifraron cinco letras: M, E, N, I, N…' });
+    if (v) {
+      L.push({ pt: 'Antes da última letra, a Palavra de Deus diz:', es: 'Antes de la última letra, la Palabra de Dios dice:', quick: 1 });
+      L.push({ pt: '“' + v.pt + '”', es: '“' + v.es + '”', who: (v.ref || 'A PALAVRA · LA PALABRA').toUpperCase(), verse: 1 });
+    }
+    L.push(x ? { pt: 'E o presente deste Natal para ' + (pa || 'os papais') + ' é…', es: 'Y el regalo de esta Navidad para ' + (pa || 'los papás') + ' es…' }
+      : { pt: (pa || 'Papais') + ', prontos para a última letra?', es: (pa || 'Papás') + ', ¿listos para la última letra?' });
+    L.push({ pt: 'Todo mundo contando comigo!', es: '¡Todos a contar conmigo!', quick: 1 });
+    // La última palabra nunca queda sola en el segundo renglón: va pegada a la anterior.
+    L.forEach(function (l) { l.pt = l.pt.replace(/ (\S+)$/, '\u00a0$1'); l.es = l.es.replace(/ (\S+)$/, '\u00a0$1'); });
+    return L;
+  }
+  function lineTime(l) {             // segundos que ocupa una línea: escribirla + tiempo para leerla
+    var n = Math.max(l.pt.length, l.es.length);
+    return (n / CPS + (l.verse ? 3.2 + 0.05 * n : (l.quick ? 1.3 + 0.03 * n : 1.7 + 0.045 * n))) / BG.pace();
+  }
+  TV.lineTimes = function (test) { return script(!!test).map(lineTime); };      // para las pruebas
+
+  function typeLine(l, speed) {
+    var dlg = UI.$('rv-dlg'), pt = UI.$('rv-pt'), es = UI.$('rv-es');
+    if (!dlg || !pt || !es) return;
+    var max = Math.max(l.pt.length, l.es.length), n = 0, mine = run;
+    UI.show(dlg, true);
+    dlg.className = 'rv-dlg' + (l.verse ? ' verse' : '') + (max > 92 ? ' long' : '');
+    UI.put('rv-who', esc(l.who || 'AGENTE CEGONHA'));
     vis.talk = true;
-    var i = 0, mine = run;
+    var put = function (el, s) { el.innerHTML = '<span>' + esc(s.slice(0, n)) + '</span><span class="off">' + esc(s.slice(n)) + '</span>'; };
     (function step() {
-      if (run !== mine || !line) return;
-      i += 1;
-      line.textContent = text.slice(0, i);
-      if (i % 2 === 0) A.play('type');
-      if (i < text.length) mine.timers.push(setTimeout(step, 34 / speed));
-      else vis.talk = false;
+      if (run !== mine || !vis) return;
+      n += 1;
+      put(pt, l.pt); put(es, l.es);
+      var ch = n <= l.pt.length ? l.pt.charAt(n - 1) : l.es.charAt(n - 1);
+      if (/[0-9A-Za-zÀ-ÿ]/.test(ch)) A.blip(ch);
+      if (n < max) mine.timers.push(setTimeout(step, 1000 / CPS / BG.pace() / speed));
+      else { vis.talk = false; dlg.className += ' done'; }
     })();
   }
 
   function resultsHTML(ans) {
     var ps = BG.players(), win = ps.filter(function (p) { return p.guess === ans; });
     if (!ps.length) return '';
-    var h = '<h3>' + (win.length ? 'QUEM ACERTOU: <b>' + win.length + '</b> de ' + ps.length : 'NINGUÉM ACERTOU!') + '</h3><div class="names ' + (win.length > 24 ? 's' : (win.length > 12 ? 'm' : 'l')) + '">';
-    return h + win.slice(0, 48).map(chip).join('') + '</div>';
+    var h = '<h3>' + (win.length ? 'QUEM ACERTOU · QUIÉN LE ATINÓ: <b>' + win.length + '</b> de ' + ps.length : 'NINGUÉM ACERTOU! · ¡NADIE LE ATINÓ!') + '</h3><div class="names ' + (win.length > 15 ? 's' : (win.length > 8 ? 'm' : 'l')) + '">';
+    var max = 24, shown = win.length > max ? win.slice(0, max - 1) : win;
+    return h + shown.map(chip).join('') + (win.length > shown.length ? '<span class="nchip more">+' + (win.length - shown.length) + '</span>' : '') + '</div>';
+  }
+  function congHTML() {
+    var pa = (BG.meta().pa || '').trim();
+    return '<p>PARABÉNS! · ¡FELICIDADES!</p>' + (pa ? '<b>' + esc(pa.toUpperCase()) + '</b>' : '');
+  }
+  function blessHTML() {
+    var v = BG.verse(2), h = '';
+    if (BG.xmas()) h += '<p class="xm">FELIZ NATAL! · ¡FELIZ NAVIDAD!</p>';
+    if (v) h += '<p class="vs">“' + esc(v.pt) + '”' + (v.es !== v.pt ? '<br>“' + esc(v.es) + '”' : '') + (v.ref ? ' <em>' + esc(v.ref) + '</em>' : '') + '</p>';
+    return h;
   }
 
-  function showFinal(ans, withResults) {
+  // La pantalla final. all = con felicitación, resultados y bendición de una vez (al recargar la página).
+  function showFinal(ans, all) {
     UI.show('tv-rev', true);
     loadImages();
     if (!vis) initVis();
-    vis.mode = 'pix'; vis.x = vis.tx = 14; vis.kind = ans === 'a' ? 'pink' : 'blue'; vis.bundle = ans === 'a' ? 'pink' : 'blue';
-    vis.joy = true; vis.conf = ans; vis.dim = 0; vis.talk = false;
+    vis.mode = 'fin'; vis.conf = ans; vis.finAt = performance.now(); vis.talk = false; vis.loadAt = 0;
     UI.cls('tv-rev', 'tv-rev fin ' + ans);
-    UI.show('rv-card', false); UI.show('rv-bars', false); UI.show('rv-dialog', false); UI.show('rv-count', false);
-    UI.show('rv-right', true);
-    drawTiles('rv-tiles', 5, ans);
+    ['rv-card', 'rv-bars', 'rv-dlg', 'rv-count', 'rv-load'].forEach(function (id) { UI.show(id, false); });
+    UI.show('rv-hud', true);
+    UI.show('rv-fin', true);
+    UI.cls('rv-fin', 'rv-fin');
     UI.put('rv-big', ans === 'a' ? 'É MENINA!' : 'É MENINO!');
     UI.put('rv-big2', ans === 'a' ? '¡ES NIÑA!' : '¡ES NIÑO!');
-    UI.put('rv-res', withResults ? resultsHTML(ans) : '');
+    UI.put('rv-cong', all ? congHTML() : '');
+    UI.put('rv-res', all ? resultsHTML(ans) : '');
+    UI.put('rv-bless', all ? blessHTML() : '');
     startLoop();
   }
 
   function stopReveal() {
     if (run) { run.timers.forEach(clearTimeout); run = null; }
     A.stopLoop();
+    A.stopStems(0.15);
     if (stage) stage.classList.remove('glitching');
     var el = UI.$('tv-rev');
     if (el) { el.hidden = true; el.className = 'tv-rev'; }
-    ['rv-card', 'rv-bars', 'rv-dialog', 'rv-count', 'rv-right'].forEach(function (id) { UI.show(id, false); });
+    ['rv-card', 'rv-bars', 'rv-dlg', 'rv-count', 'rv-load', 'rv-fin', 'rv-hud'].forEach(function (id) { UI.show(id, false); });
+    ['rv-big', 'rv-big2', 'rv-cong', 'rv-res', 'rv-bless'].forEach(function (id) { UI.put(id, ''); });
     var fl = UI.$('rv-flash');
     if (fl) fl.className = 'rv-flash';
     var rt = UI.$('rv-tiles');
@@ -441,44 +655,42 @@
     loadImages();
     initVis();
     run = { test: !!test, timers: [], ans: ans };
-    var mine = run;
+    var mine = run, bed = null;
     var at = function (sec, fn) { mine.timers.push(setTimeout(function () { if (run === mine) fn(); }, sec * 1000 / S)); };
-    var pa = (BG.meta().pa || '').trim();
     var T = 0;
 
     // 1. la transmisión se rompe
     stage.classList.add('glitching');
     A.play('glitch');
-    at(T += 1.3, function () {
+    at(T += 1.1, function () {
       stage.classList.remove('glitching');
       UI.show('tv-rev', true); UI.cls('tv-rev', 'tv-rev');
       vis.mode = 'noise'; startLoop();
       UI.show('rv-card', true);
-      A.play('static', 2.3 / S);
+      A.play('static', 1.9 / S);
     });
-    at(T += 2.3, function () { UI.show('rv-card', false); UI.show('rv-bars', true); vis.mode = 'off'; A.play('bars', 0.9 / S); });
-    // 2. llega la cigüeña
-    at(T += 0.95, function () { UI.show('rv-bars', false); vis.mode = 'pix'; vis.tx = 14; A.play('hop'); });
-    at(T + 0.45, function () { A.play('hop'); });
-    at(T + 0.9, function () { A.play('hop'); });
-    var lines = test ? [
-      ['PSIU… ISTO É SÓ UM ENSAIO.', 'Esto es solo un ensayo.', 3.2],
-      ['SOM OK? TELA OK? ENTÃO VAMOS CONTAR!', '¿Sonido bien? ¿Pantalla bien? ¡A contar!', 3.6]
-    ] : [
-      ['PSIU… TEM ALGUÉM AÍ?', '¿Hay alguien ahí?', 3.0],
-      ['AQUI É A AGENTE CEGONHA, COM UMA ENTREGA ESPECIAL.', 'Aquí la Agente Cigüeña, con una entrega especial.', 4.4],
-      ['VOCÊS JÁ DECIFRARAM CINCO LETRAS: M, E, N, I, N…', 'Ya descifraron cinco letras: M, E, N, I, N…', 4.4],
-      ['FALTA SÓ A ÚLTIMA. ' + (pa ? pa.toUpperCase() : 'PAPAIS') + ', PRONTOS?', 'Falta solo la última. ' + (pa || 'Papás') + ', ¿listos?', 4.0],
-      ['TODO MUNDO CONTANDO COMIGO!', '¡Todos cuenten conmigo!', 2.8]
-    ];
-    T += 1.6;
-    lines.forEach(function (l) {
-      at(T, function () { typeLine(l[0], l[1], S); });
-      T += l[2];
+    at(T += 1.9, function () { UI.show('rv-card', false); UI.show('rv-bars', true); vis.mode = 'off'; A.play('bars', 0.75 / S); });
+    // 2. se enciende la señal pirata y llega la cigüeña, con la música del video
+    at(T += 0.8, function () {
+      UI.show('rv-bars', false);
+      vis.mode = 'pix'; vis.t0 = performance.now();
+      UI.cls('tv-rev', 'tv-rev on');
+      UI.show('rv-hud', true);
+      if (!A.stem('on')) A.play('hop');
     });
-    // 3. cuenta regresiva
+    at(T + 0.45, function () { bed = A.stem('bed', 1.0); });
+    T += 1.3;
+    script(test).forEach(function (l) {
+      at(T, function () { typeLine(l, S); });
+      T += lineTime(l);
+    });
+    // 3. cuenta regresiva (la música se corta de golpe, como en el video)
     var from = test ? 3 : 5;
-    at(T, function () { UI.show('rv-dialog', false); vis.talk = false; });
+    at(T, function () {
+      UI.show('rv-dlg', false); vis.talk = false;
+      if (bed) bed.stop(0.06);
+      A.stem('stop');
+    });
     for (var n = from; n >= 1; n--) {
       (function (num, when) {
         at(when, function () {
@@ -491,59 +703,65 @@
           A.play('count');
           vis.hopUntil = performance.now() + 260;
         });
-      })(n, T + (from - n) * 1.0);
+      })(n, T + 0.35 + (from - n) * 1.0);
     }
-    T += from * 1.0;
-    // 4. la última letra gira
-    var spinLen = 3.7;
+    T += 0.35 + from * 1.0;
+    // 4. "desencriptando": la barra se atora en 99 % y la última letra no se deja leer
     at(T, function () {
       UI.show('rv-count', false);
-      UI.show('rv-right', true);
-      UI.put('rv-big', ''); UI.put('rv-big2', ''); UI.put('rv-res', '');
+      UI.show('rv-load', true);
       drawTiles('rv-tiles', 5, 'spin');
-      A.play('go');
-      A.play('roll', spinLen / S);
-      // giros cada vez más lentos; el último cae en la respuesta
-      var gaps = [], g = 0.06, sum = 0;
-      while (sum + g < spinLen - 0.35) { gaps.push(g); sum += g; g *= 1.085; }
-      var final = mine.ans || (Math.random() < 0.5 ? 'o' : 'a');
-      var letter = (gaps.length % 2 === 0) ? final : (final === 'o' ? 'a' : 'o');
-      var tile = UI.$('rv-tiles').children[5], acc = 0;
-      tile.textContent = letter === 'a' ? 'A' : 'O';
-      gaps.forEach(function (gap) {
-        acc += gap;
-        mine.timers.push(setTimeout(function () {
-          if (run !== mine) return;
-          letter = letter === 'a' ? 'o' : 'a';
-          tile.textContent = letter === 'a' ? 'A' : 'O';
-          tile.className = 'tile spin ' + letter;
-          A.play('spin', letter === 'a');
-        }, acc * 1000 / S));
-      });
+      vis.loadAt = performance.now(); vis.loadLen = LOAD_LEN * 1000 / S;
+      if (!A.stem('load')) { A.play('go'); A.play('roll', LOAD_LEN / S); }
+      var tile = UI.$('rv-tiles').children[5], bar = UI.$('rv-lbar'), pct = UI.$('rv-lpct'), k = 0;
+      var iv = setInterval(function () {
+        if (run !== mine || !vis || !vis.loadAt) { clearInterval(iv); return; }
+        var lt = (performance.now() - vis.loadAt) * S / 1000, p;
+        if (lt < LOAD_FILL) { var u = 1 - lt / LOAD_FILL; p = 99 * (1 - u * u * u); }
+        else p = lt < LOAD_LEN - 0.22 ? 99 : 100;
+        bar.style.width = p + '%';
+        pct.textContent = Math.floor(p) + '%';
+        pct.style.visibility = p === 99 && Math.floor(lt * 5) % 2 === 1 ? 'hidden' : 'visible';
+        k += 1;
+        tile.textContent = k % 3 === 2 ? BG.GLYPHS.charAt(Math.floor(Math.random() * BG.GLYPHS.length)) : (k % 3 === 0 ? 'A' : 'O');
+        tile.className = 'tile spin ' + (k % 3 === 2 ? '' : (k % 3 === 0 ? 'a' : 'o'));
+        if (lt >= LOAD_LEN) clearInterval(iv);
+      }, 60);
+      mine.timers.push(iv);
     });
-    T += spinLen;
+    T += LOAD_LEN;
     // 5. ¡la respuesta!
     at(T, function () {
       var fl = UI.$('rv-flash');
       fl.className = 'rv-flash';
       void fl.offsetWidth;
       fl.className = 'rv-flash go';
-      A.play('boom');
+      UI.show('rv-load', false);
+      vis.loadAt = 0;
       if (mine.test) {
-        drawTiles('rv-tiles', 5, '');
+        UI.show('rv-fin', true);
+        UI.cls('rv-fin', 'rv-fin test');
         UI.put('rv-big', 'ENSAIO OK');
-        UI.put('rv-big2', 'Na hora da verdade, a resposta aparece aqui. · A la hora de la verdad, aquí sale la respuesta.');
-        UI.cls('tv-rev', 'tv-rev test');
+        UI.put('rv-big2', 'Na hora da verdade, a resposta aparece aqui.<br>A la hora de la verdad, aquí sale la respuesta.');
+        A.play('full');
         return;
       }
+      makeBurst();
       showFinal(mine.ans, false);
-      Net.update('pub/meta', { answer: mine.ans, phase: 'done', doneAt: Net.SV });
+      if (!A.stem('reveal')) {
+        A.play('boom');
+        mine.timers.push(setTimeout(function () { if (run === mine) A.play('fanfare'); }, 700));
+        mine.timers.push(setTimeout(function () { if (run === mine) A.play('party', 6); }, 3300));
+      }
     });
     if (test) { at(T + 4.5, function () { stopReveal(); TV.render(); }); return; }
-    at(T + 0.7, function () { A.play('fanfare'); });
-    at(T + 3.3, function () { A.play('party', 6); });
-    at(T + 7.5, function () { UI.put('rv-res', resultsHTML(mine.ans)); UI.$('rv-res').className = 'rv-res in'; });
-    at(T + 60, function () { run = null; });
+    // Los celulares se enteran DESPUÉS de la pantalla grande: la respuesta se escribe en la base unos segundos
+    // más tarde, para que nadie la lea en su celular antes de verla aquí (aunque la tele vaya con retraso).
+    at(T + PHONES_AFTER, function () { Net.update('pub/meta', { answer: mine.ans, phase: 'done', doneAt: Net.SV }); });
+    at(T + 2.6, function () { UI.put('rv-cong', congHTML()); UI.$('rv-cong').className = 'cong in'; });
+    at(T + 7, function () { UI.put('rv-res', resultsHTML(mine.ans)); UI.$('rv-res').className = 'rv-res in'; });
+    at(T + 12, function () { UI.put('rv-bless', blessHTML()); UI.$('rv-bless').className = 'rv-bless in'; });
+    at(T + 70, function () { run = null; });
   }
   TV.startReveal = startReveal;
   TV.running = function () { return !!run; };
@@ -558,6 +776,7 @@
       return;
     }
     var m = BG.meta(), ph = BG.phase();
+    stage.classList.toggle('xmas', BG.xmas());
     drawSetup();
     var canPlay = clicked || (Net.demo && A.ready()) || TV.speed > 1;
 
@@ -572,7 +791,7 @@
     if (ph === 'reveal') {
       if (!run && secret() && canPlay) startReveal(false);
     } else if (ph === 'done' && m.answer) {
-      if (!run) showFinal(m.answer, true);
+      if (!run && !(vis && vis.mode === 'fin' && vis.conf === m.answer)) showFinal(m.answer, true);
     } else if (run && !run.test) {
       stopReveal();                                   // los papás cancelaron
     } else if (!run) {
@@ -598,6 +817,7 @@
     stage = UI.$('tv-stage');
     prev = null; feed = []; setupOpen = false;
     loadImages();
+    A.preload();
     fit();
     window.addEventListener('resize', fit);
     document.addEventListener('keydown', onKey);

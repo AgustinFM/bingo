@@ -91,6 +91,10 @@
       var owner = owners[o], b = boards[owner.id];
       var free = BG.shuffle(BG.range(b.c.length).filter(function (i) { return !BG.sigAt(owner.id, i); }));
       for (var f = 0; f < free.length; f++) {
+        if (b.c[free[f]].k === 'b') {                // el bonus lo marca el propio dueño
+          Net.set('pub/sigs/' + owner.id + '/c' + free[f], { by: owner.id, at: Net.SV });
+          return true;
+        }
         var signers = BG.shuffle(ps);
         for (var s = 0; s < signers.length; s++) {
           if (BG.checkSign(owner.id, b, free[f], signers[s].pin).ok) {
@@ -117,8 +121,10 @@
   // En el ensayo no hay a quién pasarle el celular: se elige quién "firma".
   D.signHelper = function (me, board, idx) {
     var req = BG.required(board, board.c[idx]) || [];
-    var others = BG.shuffle(BG.players().filter(function (p) { return p.id !== me.id && req.indexOf(p.id) < 0; })).slice(0, 5);
-    var list = BG.shuffle(others.concat(req.map(BG.player).filter(Boolean)));
+    // Orden "al azar" pero fijo para cada casilla: así la ventana no parpadea cada vez que cambia algo en el juego.
+    var mix = function (list) { return list.slice().sort(function (a, b) { return BG.hash(a.pin + ':' + idx) < BG.hash(b.pin + ':' + idx) ? -1 : 1; }); };
+    var others = mix(BG.players().filter(function (p) { return p.id !== me.id && req.indexOf(p.id) < 0; })).slice(0, 5);
+    var list = mix(others.concat(req.map(BG.player).filter(Boolean)));
     if (!list.length) return '';
     return '<div class="demo-help"><p>' + t('demo_pick') + '</p><div>' + list.map(function (p) {
       return '<button data-act="demo-sign" data-pin="' + esc(p.pin) + '">' + esc(p.name) + '</button>';

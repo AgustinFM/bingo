@@ -102,12 +102,33 @@
     if (ph === 'done') return 1;
     return Math.min(1, BG.total() / BG.goal());
   };
-  // Cuántas casillas "de frase" puede firmar una misma persona en un cartón.
+  // Cuántas frases puede firmar una misma persona en un cartón. Lo normal es UNA: así cada casilla obliga a
+  // hablar con alguien distinto. En automático solo sube cuando hay tan poca gente que no alcanzaría para llenar.
+  // (No cuentan las casillas con firmante fijo: la pareja y "¿quién lo escribió?"; tampoco el bonus.)
+  BG.autoLimit = function () {
+    var n = BG.players().length;
+    return Math.max(1, Math.ceil((BG.cells() - 2) / Math.max(1, n - 1)));
+  };
   BG.limit = function () {
     var m = +BG.meta().limit || 0;
-    if (m > 0) return m;
-    var n = BG.players().length;
-    return Math.max(1, Math.ceil((BG.cells() + 1) / Math.max(1, n - 1)));
+    return m > 0 ? m : BG.autoLimit();
+  };
+  // Ritmo del texto de la cigüeña en la revelación: 1 = normal; menos = más calmado; más = más rápido.
+  BG.pace = function () { var p = +BG.meta().pace; return p >= 0.5 && p <= 2 ? p : 1; };
+  // Ambiente navideño: encendido salvo que los papás lo apaguen.
+  BG.xmas = function () { return BG.meta().xmas !== 0 && BG.meta().xmas !== '0'; };
+  // Versículos de la revelación: "português | español | referencia". Sin guardar = los de ejemplo; vacío = ninguno.
+  BG.verse = function (which) {
+    var raw = BG.meta()[which === 2 ? 'v2' : 'v1'];
+    var d = BG.VERSES[which === 2 ? 1 : 0];
+    if (raw === undefined || raw === null) return { pt: d[0], es: d[1], ref: d[2] };
+    var cut = String(raw).split('|').map(function (x) { return x.replace(/\s+/g, ' ').trim(); });
+    if (!cut[0] && !cut[1]) return null;
+    return { pt: (cut[0] || cut[1]).slice(0, 170), es: (cut[1] || cut[0]).slice(0, 170), ref: (cut[2] || '').slice(0, 40) };
+  };
+  BG.verseText = function (which) {
+    var raw = BG.meta()[which === 2 ? 'v2' : 'v1'];
+    return raw === undefined || raw === null ? BG.VERSES[which === 2 ? 1 : 0].join(' | ') : String(raw);
   };
   // La palabra secreta se va descifrando: una letra en cada umbral; la última solo en la revelación.
   BG.WORD = ['M', 'E', 'N', 'I', 'N'];
@@ -135,52 +156,80 @@
     String(text || '').split(/\r?\n/).forEach(function (line) {
       line = line.trim();
       if (!line || line.charAt(0) === '#') return;
+      var f = '';                                   // '*' = frase-puente, '!' = bonus que marca uno mismo
+      if (line.charAt(0) === '*' || line.charAt(0) === '!') { f = line.charAt(0); line = line.slice(1).trim(); }
       var cut = line.split('|');
       var pt = cut[0].trim(), es = (cut[1] || '').trim() || pt;
       if (!pt) pt = es;
       var key = BG.norm(pt);
       if (!pt || seen[key]) return;
       seen[key] = 1;
-      out.push({ pt: pt.slice(0, 90), es: es.slice(0, 90) });
+      out.push({ pt: pt.slice(0, 90), es: es.slice(0, 90), f: f });
     });
     return out;
+  };
+  BG.stmtCount = function (text) {
+    var n = { gen: 0, br: 0, bo: 0 };
+    BG.parseStmts(text).forEach(function (s) { n[s.f === '*' ? 'br' : (s.f === '!' ? 'bo' : 'gen')]++; });
+    return n;
   };
   BG.defaultStmtText = function () { return BG.DEFAULT_STMTS.join('\n'); };
   // Las frases del anfitrión; si son muy pocas para llenar un cartón, se completan con las de ejemplo.
   BG.stmts = function (size) {
-    var mine = BG.parseStmts(BG.meta().stx);
+    var saved = String(BG.meta().stx || '').trim();
+    var mine = BG.parseStmts(saved || BG.defaultStmtText());
     var need = (size || BG.size()) * (size || BG.size());
-    if (mine.length >= need) return mine;
+    var gen = mine.filter(function (s) { return !s.f; }).length;
+    if (gen >= need) return mine;
     var seen = {};
     mine.forEach(function (s) { seen[BG.norm(s.pt)] = 1; });
     BG.shuffle(BG.parseStmts(BG.defaultStmtText())).forEach(function (s) {
-      if (mine.length < Math.max(need, 12) && !seen[BG.norm(s.pt)]) mine.push(s);
+      if (!s.f && gen < Math.max(need, 12) && !seen[BG.norm(s.pt)]) { mine.push(s); gen++; }
     });
     return mine;
+  };
+  // El texto del bonus, para avisarlo en la pantalla grande (ella no ve los cartones).
+  BG.bonusText = function () {
+    var bo = BG.stmts().filter(function (s) { return s.f === '!'; });
+    return bo.length === 1 ? bo[0].pt : '';
   };
 
   // ---------- cartones ----------
   var PAIR_AT = { 3: 4, 4: 5 };      // casilla de "encuentra a tu pareja"
   var FACTS = { 3: 2, 4: 3 };        // cuántas casillas de "¿quién escribió esto?"
+  var BRIDGES = { 3: 2, 4: 3 };      // cuántas frases-puente (mezclan grupos)
+  var BONUS = { 3: 1, 4: 2 };        // cuántos bonus (los marca la propia persona)
+
+  // Elige n frases de una lista, primero las que menos han salido en otros cartones.
+  function pick(list, n, suse) {
+    var order = BG.shuffle(list).sort(function (x, y) { return (suse[x.pt] || 0) - (suse[y.pt] || 0); });
+    var out = order.slice(0, Math.max(0, n));
+    out.forEach(function (s) { suse[s.pt] = (suse[s.pt] || 0) + 1; });
+    return out;
+  }
 
   function buildBoard(pid, size, pairInfo, authors, use, stmts, suse) {
     var cells = size * size;
     var cand = authors.filter(function (a) { return a.id !== pid && (!pairInfo || pairInfo.pp.indexOf(a.id) < 0); });
     cand = BG.shuffle(cand).sort(function (x, y) { return (use[x.id] || 0) - (use[y.id] || 0); }).slice(0, FACTS[size]);
     cand.forEach(function (a) { use[a.id] = (use[a.id] || 0) + 1; });
-    var need = cells - cand.length - (pairInfo ? 1 : 0);
-    var order = BG.shuffle(BG.range(stmts.length)).sort(function (x, y) { return (suse[x] || 0) - (suse[y] || 0); });
     var rest = cand.map(function (a) { return { k: 'f', a: a.id, x: a.fact }; });
-    for (var i = 0; i < need; i++) {
-      var si = order[i % order.length];
-      suse[si] = (suse[si] || 0) + 1;
-      rest.push({ k: 's', pt: stmts[si].pt, es: stmts[si].es });
-    }
+    pick(stmts.filter(function (s) { return s.f === '!'; }), BONUS[size], suse).forEach(function (s) {
+      rest.push({ k: 'b', pt: s.pt, es: s.es });
+    });
+    pick(stmts.filter(function (s) { return s.f === '*'; }), BRIDGES[size], suse).forEach(function (s) {
+      rest.push({ k: 's', pt: s.pt, es: s.es, br: 1 });
+    });
+    var gen = stmts.filter(function (s) { return !s.f; });
+    var need = cells - rest.length - (pairInfo ? 1 : 0);
+    var got = pick(gen, need, suse);
+    for (var i = 0; got.length && got.length < need; i++) got.push(got[i]);      // lista muy corta: se repite
+    got.forEach(function (s) { rest.push({ k: 's', pt: s.pt, es: s.es }); });
     rest = BG.shuffle(rest);
     var c = [];
-    for (var q = 0; q < cells; q++) c.push(pairInfo && q === PAIR_AT[size] ? { k: 'p' } : rest.shift());
+    for (var q = 0; q < cells; q++) c.push(pairInfo && q === PAIR_AT[size] ? { k: 'p' } : (rest.shift() || { k: 's', pt: '★', es: '★' }));
     return {
-      v: 1, z: size, c: c,
+      v: 2, z: size, c: c,
       g: pairInfo ? pairInfo.g : -1, t: pairInfo ? pairInfo.t : -1, wi: pairInfo ? pairInfo.wi : 0, pp: pairInfo ? pairInfo.pp : []
     };
   }
@@ -270,6 +319,7 @@
     if (!signer) return { err: 'e_code' };
     if (signer.id === ownerPid) return { err: 'e_self' };
     var cell = board.c[idx];
+    if (cell && cell.k === 'b') return { err: 'e_bonus', signer: signer };       // el bonus lo marca el dueño
     var req = BG.required(board, cell);
     if (req) {
       if (req.indexOf(signer.id) < 0) return { err: cell.k === 'f' ? 'e_fact' : 'e_pair', signer: signer };
@@ -279,10 +329,21 @@
     for (var k in sigs) {
       var i = +k.slice(1);
       if (i === idx || !sigs[k] || sigs[k].by !== signer.id) continue;
-      if (board.c[i] && !BG.required(board, board.c[i])) n++;
+      if (board.c[i] && board.c[i].k !== 'b' && !BG.required(board, board.c[i])) n++;
     }
-    if (n >= lim) return { err: 'e_limit', signer: signer, n: n, lim: lim };
+    if (n >= lim) return { err: lim === 1 ? 'e_limit1' : 'e_limit', signer: signer, n: n, lim: lim };
     return { ok: true, signer: signer };
+  };
+  // Quiénes ya gastaron su firma en este cartón (para no volver a pedírsela).
+  BG.usedSigners = function (ownerPid, board) {
+    var sigs = BG.sigsOf(ownerPid), cnt = {}, out = [], lim = BG.limit();
+    for (var k in sigs) {
+      var i = +k.slice(1), c = board.c[i];
+      if (!c || !sigs[k] || !sigs[k].by || c.k === 'b' || BG.required(board, c)) continue;
+      cnt[sigs[k].by] = (cnt[sigs[k].by] || 0) + 1;
+    }
+    for (var id in cnt) { var p = BG.player(id); if (p && cnt[id] >= lim) out.push(p.name); }
+    return out.sort(function (a, b) { return BG.norm(a) < BG.norm(b) ? -1 : 1; });
   };
 
   // Líneas completas (filas, columnas y diagonales) de un cartón.
