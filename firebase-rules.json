@@ -1,0 +1,8 @@
+{
+  "rules": {
+    "bingo": {
+      ".read": true,
+      ".write": true
+    }
+  }
+}
